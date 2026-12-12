@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#123c3a">
+<title>Controle Financeiro</title>
+<style>
+:root{--tinta:#172321;--fundo:#eef2f1;--folha:#fff;--petroleo:#123c3a;--entra:#137a4b;--sai:#b23a32;--alerta:#9a6300;--linha:#d5dedc}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fundo);color:var(--tinta);font:16px/1.4 -apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+header{background:var(--petroleo);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 16px}
+h1{font-size:20px;margin:0}h2{font-size:17px;margin:22px 0 8px}
+main{max-width:620px;margin:auto;padding:0 14px}
+.demo{background:#ffe7a8;color:#4a3200;text-align:center;font-size:13px;font-weight:600;padding:6px}
+.saldo{font-size:36px;font-weight:700;margin-top:6px}
+.folha{background:var(--folha);border:1px solid var(--linha);border-radius:10px;overflow:hidden}
+.linha{display:flex;justify-content:space-between;gap:12px;padding:12px 14px;border-top:1px solid var(--linha)}
+.linha:first-child{border-top:0}.linha small{display:block;color:#5b6b68}
+.linha b{white-space:nowrap}
+.entra{color:var(--entra)}.sai{color:var(--sai)}.alerta{color:var(--alerta)}
+button,input,select{font:inherit;min-height:48px;border-radius:8px}
+button{border:0;background:var(--petroleo);color:#fff;font-weight:600;padding:0 16px;cursor:pointer}
+input,select{width:100%;border:1px solid var(--linha);background:#fff;color:var(--tinta);padding:0 10px}
+label{display:block;margin-top:12px;font-size:14px}
+.dois{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.verde{background:var(--entra)}.vermelho{background:var(--sai)}
+.fraco{background:#fff;color:var(--petroleo);border:1px solid var(--linha)}
+details{margin-top:14px}summary{padding:10px 0;font-weight:600}
+nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(6,1fr);background:#fff;border-top:1px solid var(--linha);padding-bottom:env(safe-area-inset-bottom)}
+nav button{background:none;color:#5b6b68;font-size:11px;font-weight:500;padding:6px 0;min-height:62px;border-radius:0}
+nav button span{display:block;font-size:20px}
+nav button[aria-current]{color:var(--petroleo);font-weight:700;box-shadow:inset 0 3px var(--petroleo)}
+</style>
+</head>
+<body>
+<header id="topo"></header>
+<div class="demo">DADOS DE DEMONSTRAÇÃO. Nada é gravado.</div>
+<main id="tela"></main>
+<nav id="menu"></nav>
+<script>
+const R=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const hoje=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date());
+const BR=d=>d.split('-').reverse().join('/');
+const dia=n=>new Date(Date.parse(hoje)+n*864e5).toISOString().slice(0,10);
+const noMes=n=>hoje.slice(0,8)+String(Math.min(n,+hoje.slice(8))).padStart(2,'0');
+const soma=(l,f='v')=>l.reduce((t,x)=>t+x[f],0);
+
+// Dados fictícios (valores em centavos)
+const contas=[{n:'Dinheiro',v:125000},{n:'Sicredi',v:840000},{n:'Nubank',v:235000},{n:'Cheques',v:150000}];
+const movs=[
+ {t:'r',p:'Construtora Exemplo',d:'Entrada de obra',v:500000,em:noMes(2)},
+ {t:'g',p:'Aços Fictícios',d:'Material',v:420000,em:noMes(4)},
+ {t:'r',p:'Maria Demonstração',d:'Serviço',v:300000,em:noMes(7)},
+ {t:'g',p:'Posto Modelo',d:'Combustível',v:145000,em:noMes(9)},
+ {t:'r',p:'João Teste',d:'Reparo',v:180000,em:noMes(11)},
+ {t:'g',p:'Banco (tarifas)',d:'Tarifas e encargos',v:50000,em:noMes(12)}];
+const parc=[
+ {t:'r',p:'Construtora Exemplo',v:18750,em:dia(-6)},
+ ...[24,54,84].map(n=>({t:'r',p:'Construtora Exemplo',v:18750,em:dia(n)})),
+ {t:'r',p:'Maria Demonstração',v:120000,em:dia(15)},
+ ...[5,35,65].map(n=>({t:'g',p:'Aços Fictícios',v:80000,em:dia(n)})),
+ {t:'g',p:'Posto Modelo',v:35000,em:dia(-3)}];
+const pessoas=[...new Set(movs.map(m=>m.p))].sort();
+
+const linha=(a,sub,b,cor='')=>`<div class="linha"><div>${a}<small>${sub||''}</small></div><b class="${cor}">${b}</b></div>`;
+const folha=h=>`<div class="folha">${h||linha('Nada por aqui','','')}</div>`;
+const lista=l=>folha([...l].reverse().map(m=>linha(m.p,`${BR(m.em)}, ${m.d}`,(m.t==='r'?'+ ':'− ')+R(m.v),m.t==='r'?'entra':'sai')).join(''));
+const de=t=>parc.filter(x=>x.t===t);
+let mes=hoje.slice(0,7), aba='r', busca='';
+
+const telas={
+ inicio(){
+  const m=movs.filter(x=>x.em.startsWith(mes)), e=soma(m.filter(x=>x.t==='r')), s=soma(m.filter(x=>x.t==='g'));
+  const venc=t=>soma(de(t).filter(x=>x.em<hoje));
+  return `<label>Mês<input type="month" value="${mes}" onchange="mes=this.value||mes;ir('inicio')"></label>
+  <h2>Resumo do mês</h2>${folha(linha('Recebido','',R(e),'entra')+linha('Pago','',R(s),'sai')+linha('Resultado','',R(e-s)))}
+  <h2>Caixa hoje</h2>${folha(contas.map(c=>linha(c.n,'',R(c.v))).join(''))}
+  <h2>Em aberto</h2>${folha(linha('A receber','',R(soma(de('r'))),'entra')+linha('A pagar','',R(soma(de('g'))),'sai')
+  +linha('Vencido de clientes','',R(venc('r')),'alerta')+linha('Vencido com fornecedores','',R(venc('g')),'alerta')
+  +linha('A pagar em 7 dias','',R(soma(de('g').filter(x=>x.em>=hoje&&x.em<=dia(7)))),'alerta'))}
+  <h2>Últimos lançamentos</h2>${lista(movs.slice(-3))}`},
+ lanc(){return `<div class="dois"><button class="verde" onclick="form('r')">Novo recebimento</button><button class="vermelho" onclick="form('g')">Novo gasto</button></div><h2>Lançamentos</h2>${lista(movs)}`},
+ pend(){
+  const nomes=[...new Set(de(aba).map(x=>x.p))];
+  return `<div class="dois"><button class="${aba==='r'?'':'fraco'}" onclick="aba='r';ir('pend')">A receber</button><button class="${aba==='g'?'':'fraco'}" onclick="aba='g';ir('pend')">A pagar</button></div><h2>Por pessoa</h2>`+folha(nomes.map(n=>{
+   const l=de(aba).filter(x=>x.p===n), a=l.filter(x=>x.em<hoje).length, prox=l.map(x=>x.em).sort().find(d=>d>=hoje);
+   return linha(n,`${l.length} parcela(s), ${a} atrasada(s). Próximo: ${prox?BR(prox):'nenhum'}`,R(soma(l)),a?'alerta':'')}).join(''))},
+ pessoas(){return `<label>Buscar<input value="${busca}" oninput="busca=this.value;filtra()"></label><h2>Cadastros</h2><div id="res"></div>`},
+ rel(){return '<h2>Relatórios (em breve)</h2>'+folha(['Mensal','Fluxo de caixa diário','Fornecedores','Clientes','Categorias'].map(n=>linha(n,'','')).join(''))},
+ mais(){return '<h2>Menu (em breve)</h2>'+folha(['Contas','Categorias','Transferências','Créditos','Conferência de saldos','Configurações'].map(n=>linha(n,'','')).join(''))}
+};
+function filtra(){res.innerHTML=folha(pessoas.filter(p=>p.toLowerCase().includes(busca.toLowerCase())).map(p=>linha(p,'','')).join(''))}
+
+function form(t){
+ const r=t==='r', op=l=>l.map(x=>`<option>${x}</option>`).join('');
+ tela.innerHTML=`<h2>${r?'Novo recebimento':'Novo gasto'}</h2>
+ <form onsubmit="event.preventDefault();aviso.textContent='Demonstração: este lançamento NÃO foi gravado.'">
+ <label>Data<input type="date" value="${hoje}" required></label>
+ <label>${r?'Cliente':'Fornecedor'}<select id="quem" required><option value="">Escolha</option>${op(pessoas)}</select></label>
+ <label>Ou cadastre pelo nome<input onchange="const n=this.value.trim();if(n)quem.add(new Option(n,n,true,true))"></label>
+ <label>Categoria<select>${op(r?['Vendas','Serviços']:['Material','Combustível','Tarifas'])}</select></label>
+ <label>Valor total (R$)<input type="number" inputmode="decimal" min="0.01" step="0.01" required></label>
+ <label>Forma<select>${op(['PIX','Dinheiro','Transferência','Depósito','Cheque',...(r?['Cartão']:[])])}</select></label>
+ <label>${r?'Conta de destino':'Conta de origem'}<select>${op(contas.map(c=>c.n))}</select></label>
+ <label>Descrição<input></label>
+ <details><summary>Parcelar</summary>
+ <label>Entrada (R$)<input type="number" inputmode="decimal" min="0" step="0.01"></label>
+ <label>Parcelas mensais<input type="number" inputmode="numeric" min="1"></label>
+ <label>Primeira parcela<input type="date"></label></details>
+ <p id="aviso" class="alerta" role="status"></p>
+ <div class="dois"><button type="button" class="fraco" onclick="ir('lanc')">Voltar</button><button class="${r?'verde':'vermelho'}">Salvar</button></div></form>`;
+ scrollTo(0,0);
+}
+
+const abas=[['inicio','⌂','Início'],['lanc','±','Lançar'],['pend','◷','Pendentes'],['pessoas','☺','Pessoas'],['rel','▤','Relatórios'],['mais','☰','Menu']];
+function ir(id){
+ topo.innerHTML=id==='inicio'?`<h1>Saldo disponível</h1><div class="saldo">${R(soma(contas))}</div>`:`<h1>${abas.find(a=>a[0]===id)[2]}</h1>`;
+ tela.innerHTML=telas[id]();
+ if(id==='pessoas')filtra();
+ menu.innerHTML=abas.map(([k,i,n])=>`<button onclick="ir('${k}');scrollTo(0,0)" ${k===id?'aria-current="page"':''}><span aria-hidden="true">${i}</span>${n}</button>`).join('');
+}
+ir('inicio');
+</script>
+</body>
+</html>
